@@ -1,1 +1,6 @@
-{"buildCommand":"npm run build","outputDirectory":"dist","functions":{"api/news.js":{"maxDuration":15}}}
+
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist"
+}
+
