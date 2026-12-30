@@ -11,6 +11,26 @@ const loadMoreButton = document.querySelector('#loadMoreButton');
 let articles = [];
 let activeCategory = 'All';
 let visibleCount = 18;
+let selectedLanguage = 'en';
+let translationRun = 0;
+const translationCache = new Map();
+const languageNames = { te: 'Telugu', hi: 'Hindi' };
+
+async function translateText(text, target) {
+  if (!text || target === 'en') return text;
+  const key = `${target}:${text}`;
+  if (translationCache.has(key)) return translationCache.get(key);
+  const params = new URLSearchParams({ q: text.slice(0, 450), langpair: `en|${target}` });
+  const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`);
+  if (!response.ok) throw new Error(`Translation service returned ${response.status}`);
+  const data = await response.json();
+  if (data.responseStatus !== 200 || !data.responseData?.translatedText) {
+    throw new Error(data.responseDetails || 'Translation unavailable');
+  }
+  const translated = data.responseData.translatedText;
+  translationCache.set(key, translated);
+  return translated;
+}
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>"']/g, ch => ({
@@ -42,7 +62,9 @@ function renderNews() {
   }
 
   statusEl.textContent = `${filtered.length} headline${filtered.length === 1 ? '' : 's'} available`;
-  filtered.slice(0, visibleCount).forEach(item => {
+  const currentRun = ++translationRun;
+  const shown = filtered.slice(0, visibleCount);
+  shown.forEach((item, index) => {
     const card = document.createElement('article');
     card.className = 'story';
     const safeUrl = (() => {
@@ -53,12 +75,37 @@ function renderNews() {
     })();
     card.innerHTML = `
       <div class="meta"><span class="category">${escapeHTML(item.category || 'NEWS')}</span><span>${escapeHTML(formatDate(item.publishedAt))}</span></div>
-      <h3>${escapeHTML(item.title || 'Untitled')}</h3>
-      <p>${escapeHTML(item.summary || 'Read the full report at the publisher.')}</p>
+      <h3 class="story-title">${escapeHTML(item.title || 'Untitled')}</h3>
+      <p class="story-summary">${escapeHTML(item.summary || 'Read the full report at the publisher.')}</p>
       <div class="story-foot"><span>${escapeHTML(item.source || 'News')}</span>
       ${safeUrl ? `<a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">Read story ↗</a>` : ''}</div>`;
     grid.appendChild(card);
+
+    // Keep the free public translation quota modest: translate at most five stories per selection.
+    if (selectedLanguage !== 'en' && index < 5) {
+      const titleEl = card.querySelector('.story-title');
+      const summaryEl = card.querySelector('.story-summary');
+      titleEl.textContent = 'Translating…';
+      summaryEl.textContent = '';
+      (async () => {
+        try {
+          const title = await translateText(item.title || '', selectedLanguage);
+          const summary = await translateText(item.summary || '', selectedLanguage);
+          if (currentRun !== translationRun) return;
+          titleEl.textContent = title;
+          summaryEl.textContent = summary;
+        } catch (error) {
+          if (currentRun !== translationRun) return;
+          titleEl.textContent = item.title || 'Untitled';
+          summaryEl.textContent = item.summary || '';
+          statusEl.textContent = `Showing original English for some stories: ${error.message}. Free translation may have reached its daily limit.`;
+        }
+      })();
+    }
   });
+  if (selectedLanguage !== 'en') {
+    statusEl.textContent += ` • ${languageNames[selectedLanguage]} translation: first 5 stories (free daily limit applies)`;
+  }
   loadMoreButton.hidden = filtered.length <= visibleCount;
 }
 
@@ -106,6 +153,11 @@ document.querySelectorAll('[data-category]').forEach(el => {
   });
 });
 searchInput?.addEventListener('input', renderNews);
+document.querySelector('#languageSelect')?.addEventListener('change', event => {
+  selectedLanguage = ['en', 'te', 'hi'].includes(event.target.value) ? event.target.value : 'en';
+  visibleCount = 18;
+  renderNews();
+});
 refreshButton?.addEventListener('click', loadNews);
 loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); });
 
