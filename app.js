@@ -1,190 +1,107 @@
-const SUPABASE_URL = 'https://atypnzczjzafuepinehe.supabase.co';
+(() => {
+  "use strict";
+  const cfg = window.APP_CONFIG || {};
+  const $ = (s) => document.querySelector(s);
+  const grid = $("#newsGrid"), statusEl = $("#newsStatus");
+  const client = window.supabase && cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("YOUR_PROJECT")
+    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+  let allNews = [], category = "All", shownCount = 18, editingId = null, session = null;
 
-const SUPABASE_ANON_KEY = 'sb_publishable_QwP5vzNUCMOMhcW1CgLPkg_67T5jU7v';
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+  $("#todayDate").textContent = new Date().toLocaleDateString(undefined,{dateStyle:"full"});
+  $("#year").textContent = new Date().getFullYear();
 
-const API_URL = '/api/news';
-const categories = ['World', 'India', 'Business', 'Technology', 'Sports', 'Entertainment'];
+  const esc = (s="") => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const validUrl = (value) => { try { const u = new URL(value); return ["http:","https:"].includes(u.protocol) ? u.href : ""; } catch { return ""; } };
+  const dateText = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(); };
 
-const grid = document.querySelector('#newsGrid');
-const statusEl = document.querySelector('#newsStatus');
-const breakingText = document.querySelector('#breakingText');
-const searchInput = document.querySelector('#searchInput');
-const refreshButton = document.querySelector('#refreshButton');
-const loadMoreButton = document.querySelector('#loadMoreButton');
-
-let articles = [];
-let activeCategory = 'All';
-let visibleCount = 18;
-let selectedLanguage = 'en';
-let translationRun = 0;
-const translationCache = new Map();
-const languageNames = { te: 'Telugu', hi: 'Hindi' };
-
-async function translateText(text, target) {
-  if (!text || target === 'en') return text;
-  const key = `${target}:${text}`;
-  if (translationCache.has(key)) return translationCache.get(key);
-  const params = new URLSearchParams({ q: text.slice(0, 450), langpair: `en|${target}` });
-  const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`);
-  if (!response.ok) throw new Error(`Translation service returned ${response.status}`);
-  const data = await response.json();
-  if (data.responseStatus !== 200 || !data.responseData?.translatedText) {
-    throw new Error(data.responseDetails || 'Translation unavailable');
+  function filteredNews() {
+    const q = ($("#searchInput").value || "").trim().toLowerCase();
+    return allNews.filter(n => (category==="All" || n.category===category) &&
+      `${n.title||""} ${n.summary||""} ${n.source||""}`.toLowerCase().includes(q));
   }
-  const translated = data.responseData.translatedText;
-  translationCache.set(key, translated);
-  return translated;
-}
+  function render() {
+    const items = filteredNews();
+    statusEl.textContent = items.length ? `${items.length} headline${items.length===1?"":"s"} available` : "No headlines found. Add news in Admin or refresh.";
+    grid.innerHTML = items.slice(0,shownCount).map(n => {
+      const img = validUrl(n.image_url);
+      const url = validUrl(n.url);
+      return `<article class="story">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+        <div class="story-body"><div class="meta"><span class="category">${esc(n.category||"News")}</span><span>${esc(dateText(n.published_at||n.created_at))}</span></div>
+        ${n.is_breaking?'<div class="breaking-tag">● BREAKING NEWS</div>':""}
+        <h2 class="story-title">${esc(n.title||"Untitled")}</h2><p class="story-summary">${esc(n.summary||"Read the full report at the publisher.")}</p>
+        <div class="story-foot"><span>${esc(n.source||"THE WORLD NEWS")}</span>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Read story ↗</a>`:""}</div></div></article>`;
+    }).join("");
+    $("#loadMoreButton").hidden = items.length <= shownCount;
+    $("#breakingText").textContent = allNews.filter(n=>n.is_breaking).slice(0,4).map(n=>n.title).join(" • ") || "Latest headlines and updates from THE WORLD NEWS.";
+  }
 
-function escapeHTML(value = '') {
-  return String(value).replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[ch]);
-}
-
-function formatDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
-function renderNews() {
-  const query = (searchInput?.value || '').trim().toLowerCase();
-  const filtered = articles.filter(item => {
-    const categoryMatch = activeCategory === 'All' || item.category === activeCategory;
-    const text = `${item.title || ''} ${item.summary || ''} ${item.source || ''}`.toLowerCase();
-    return categoryMatch && text.includes(query);
+  async function loadNews() {
+    statusEl.textContent = "Loading headlines…";
+    if (!client) { statusEl.textContent = "Setup required: add your Supabase URL and public key in config.js."; render(); return; }
+    const {data,error} = await client.from("news").select("*").order("published_at",{ascending:false}).limit(100);
+    if (error) { statusEl.textContent = `Could not load news: ${error.message}. Check Supabase setup and table policies.`; allNews=[]; render(); return; }
+    allNews = data || []; render();
+  }
+  $("#categoryNav").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-category]"); if(!b)return;
+    category=b.dataset.category; shownCount=18;
+    $("#categoryNav").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b)); render();
+  });
+  $("#searchInput").addEventListener("input",()=>{shownCount=18;render();});
+  $("#refreshButton").addEventListener("click",loadNews);
+  $("#loadMoreButton").addEventListener("click",()=>{shownCount+=18;render();});
+  $("#languageSelect").addEventListener("change",e=>{
+    const lang=e.target.value;
+    if(lang!=="en") statusEl.textContent=`Language set to ${e.target.selectedOptions[0].text}. Add a translation provider to translate article content automatically.`;
+    else render();
   });
 
-  grid.innerHTML = '';
-  if (!filtered.length) {
-    statusEl.textContent = articles.length
-      ? 'No headlines match this filter. Try another category or search.'
-      : 'No headlines are available right now. Please refresh in a moment.';
-    loadMoreButton.hidden = true;
-    return;
+  const modal=$("#adminModal");
+  $("#adminOpen").addEventListener("click",()=>{modal.hidden=false;syncAdmin();});
+  $("#closeAdmin").addEventListener("click",()=>modal.hidden=true);
+  modal.addEventListener("click",e=>{if(e.target===modal)modal.hidden=true;});
+  function syncAdmin(){
+    $("#loginPanel").hidden=!!session; $("#dashboardPanel").hidden=!session;
+    if(session) renderAdminList();
   }
-
-  statusEl.textContent = `${filtered.length} headline${filtered.length === 1 ? '' : 's'} available`;
-  const currentRun = ++translationRun;
-  const shown = filtered.slice(0, visibleCount);
-  shown.forEach((item, index) => {
-    const card = document.createElement('article');
-    card.className = 'story';
-    const safeUrl = (() => {
-      try {
-        const url = new URL(item.url || '');
-        return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
-      } catch { return ''; }
-    })();
-    card.innerHTML = `
-      <div class="meta"><span class="category">${escapeHTML(item.category || 'NEWS')}</span><span>${escapeHTML(formatDate(item.publishedAt))}</span></div>
-      <h3 class="story-title">${escapeHTML(item.title || 'Untitled')}</h3>
-      <p class="story-summary">${escapeHTML(item.summary || 'Read the full report at the publisher.')}</p>
-      <div class="story-foot"><span>${escapeHTML(item.source || 'News')}</span>
-      ${safeUrl ? `<a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">Read story ↗</a>` : ''}</div>`;
-    grid.appendChild(card);
-
-    // Keep the free public translation quota modest: translate at most five stories per selection.
-    if (selectedLanguage !== 'en' && index < 5) {
-      const titleEl = card.querySelector('.story-title');
-      const summaryEl = card.querySelector('.story-summary');
-      titleEl.textContent = 'Translating…';
-      summaryEl.textContent = '';
-      (async () => {
-        try {
-          const title = await translateText(item.title || '', selectedLanguage);
-          const summary = await translateText(item.summary || '', selectedLanguage);
-          if (currentRun !== translationRun) return;
-          titleEl.textContent = title;
-          summaryEl.textContent = summary;
-        } catch (error) {
-          if (currentRun !== translationRun) return;
-          titleEl.textContent = item.title || 'Untitled';
-          summaryEl.textContent = item.summary || '';
-          statusEl.textContent = `Showing original English for some stories: ${error.message}. Free translation may have reached its daily limit.`;
-        }
-      })();
+  $("#loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    if(!client){$("#loginStatus").textContent="Configure Supabase in config.js first.";return;}
+    $("#loginStatus").textContent="Signing in…";
+    const {data,error}=await client.auth.signInWithPassword({email:$("#adminEmail").value,password:$("#adminPassword").value});
+    if(error){$("#loginStatus").textContent=error.message;return;}
+    session=data.session; syncAdmin();
+  });
+  async function renderAdminList(){
+    const {data,error}=await client.from("news").select("id,title,category").order("created_at",{ascending:false}).limit(50);
+    $("#adminNewsList").innerHTML=error?`<p class="status">${esc(error.message)}</p>`:(data||[]).map(n=>
+      `<div class="admin-item"><strong>${esc(n.title)} <small>(${esc(n.category)})</small></strong><span><button data-edit="${esc(n.id)}">Edit</button><button data-delete="${esc(n.id)}">Delete</button></span></div>`).join("") || "<p>No stories yet.</p>";
+  }
+  function clearForm(){editingId=null;$("#newsForm").reset();$("#editId").value="";}
+  $("#cancelEdit").addEventListener("click",clearForm);
+  $("#newsForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!session)return;
+    const payload={title:$("#newsTitle").value.trim(),summary:$("#newsSummary").value.trim(),category:$("#newsCategory").value,
+      image_url:validUrl($("#newsImage").value),url:validUrl($("#newsUrl").value),is_breaking:$("#newsBreaking").checked,
+      published_at:new Date().toISOString(),source:"THE WORLD NEWS"};
+    const result=editingId?await client.from("news").update(payload).eq("id",editingId):await client.from("news").insert(payload);
+    if(result.error){alert(`Could not save: ${result.error.message}`);return;}
+    clearForm(); await loadNews(); await renderAdminList(); alert("News saved.");
+  });
+  $("#adminNewsList").addEventListener("click",async e=>{
+    const edit=e.target.closest("[data-edit]"), del=e.target.closest("[data-delete]");
+    if(edit){
+      const {data,error}=await client.from("news").select("*").eq("id",edit.dataset.edit).single();
+      if(error){alert(error.message);return;}
+      editingId=data.id;$("#newsTitle").value=data.title||"";$("#newsSummary").value=data.summary||"";
+      $("#newsCategory").value=data.category||"World";$("#newsImage").value=data.image_url||"";
+      $("#newsUrl").value=data.url||"";$("#newsBreaking").checked=!!data.is_breaking;
+    } else if(del && confirm("Delete this news item?")){
+      const {error}=await client.from("news").delete().eq("id",del.dataset.delete);
+      if(error)alert(error.message);else{await loadNews();await renderAdminList();}
     }
   });
-  if (selectedLanguage !== 'en') {
-    statusEl.textContent += ` • ${languageNames[selectedLanguage]} translation: first 5 stories (free daily limit applies)`;
-  }
-  loadMoreButton.hidden = filtered.length <= visibleCount;
-}
-
-function setCategory(category) {
-  activeCategory = category;
-  visibleCount = 18;
-  document.querySelectorAll('[data-category]').forEach(el => {
-    const selected = el.dataset.category === category;
-    if (el.classList.contains('chip')) el.classList.toggle('selected', selected);
-    if (el.matches('.nav a')) el.classList.toggle('active', selected);
-  });
-  renderNews();
-}
-
-async function loadNews() {
-  statusEl.textContent = 'Loading headlines...';
-  grid.innerHTML = '';
-  refreshButton.disabled = true;
-  try {
-    const response = await fetch(`${API_URL}?t=${Date.now()}`, {
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      cache: 'no-store'
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `News API returned ${response.status}`);
-    if (!Array.isArray(payload.articles)) throw new Error('News API response did not include an articles list.');
-    articles = payload.articles.filter(item => item && item.title);
-    if (!articles.length) throw new Error('News feeds returned no articles. Please try again later.');
-    breakingText.textContent = articles.slice(0, 3).map(item => item.title).join(' • ');
-    renderNews();
-  } catch (error) {
-    statusEl.textContent = `Could not load headlines: ${error.message}. Check /api/news and try Refresh.`;
-    grid.innerHTML = '';
-    console.error('THE WORLD News API error:', error);
-  } finally {
-    refreshButton.disabled = false;
-  }
-}
-
-document.querySelectorAll('[data-category]').forEach(el => {
-  el.addEventListener('click', event => {
-    event.preventDefault();
-    setCategory(el.dataset.category);
-  });
-});
-searchInput?.addEventListener('input', renderNews);
-
-refreshButton?.addEventListener('click', loadNews);
-loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); })
-document.querySelector('#adminForm')?.addEventListener('submit', async (event) => {
-  event.preventDefault();
- const message = document.querySelector('#adminStatus');
-  const email = document.querySelector('#adminEmail').value.trim();
-  const password = document.querySelector('#adminPassword').value;
-
-  message.textContent = 'లాగిన్ అవుతోంది...';
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  if (error) {
-    message.textContent = 'లాగిన్ విఫలమైంది: ' + error.message;
-    return;
-  }
-});
-  message.textContent = 'లాగిన్ విజయవంతం: ' + data.user.email;
-});
-
-document.querySelector('#year').textContent = new Date().getFullYear();
-
-loadNews();
+  $("#logoutButton").addEventListener("click",async()=>{if(client)await client.auth.signOut();session=null;syncAdmin();});
+  if(client) client.auth.getSession().then(({data})=>{session=data.session;syncAdmin();});
+  loadNews();
+})();

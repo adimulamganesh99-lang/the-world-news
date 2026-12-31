@@ -1,99 +1,74 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#c91525" />
-  <meta name="description" content="THE WORLD News — World and India headlines." />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/styles.css" />
-  <title>THE WORLD News</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#c8102e">
+  <title>THE WORLD NEWS</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script defer src="/app.js"></script>
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="/">
-      <span class="mark">W</span>
-      <span><b>THE WORLD</b><small>NEWS • TRUSTED • GLOBAL</small></span>
-    </a>
-    <div class="top-actions">
-      <select id="languageSelect" aria-label="Choose language">
-        <option value="en">English</option><option value="te">తెలుగు</option>
-        <option value="hi">हिन्दी</option>
-      </select>
-      <button id="refreshButton" type="button">Refresh</button>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark">W</span><span>THE WORLD <b>NEWS</b></span></a>
+  <div class="top-actions">
+    <label class="language-label" for="languageSelect">Language</label>
+    <select id="languageSelect" aria-label="Choose language">
+      <option value="en">English</option><option value="te">తెలుగు</option><option value="hi">हिन्दी</option>
+      <option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option>
+      <option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="gu">ગુજરાતી</option>
+      <option value="pa">ਪੰਜਾਬੀ</option><option value="ur">اردو</option><option value="or">ଓଡ଼ିଆ</option>
+      <option value="as">অসমীয়া</option><option value="ks">کٲشُر</option><option value="sd">سنڌي</option>
+      <option value="sa">संस्कृतम्</option><option value="kok">कोंकणी</option><option value="mai">मैथिली</option>
+      <option value="doi">डोगरी</option><option value="mni">মৈতৈলোন্</option><option value="brx">बर'</option>
+      <option value="sat">संताली</option>
+    </select>
+    <button id="adminOpen" class="outline-btn">Admin</button>
+  </div>
+</header>
+<div class="breaking"><strong>BREAKING</strong><div id="breakingText">Latest headlines will appear here.</div></div>
+<nav class="category-nav" id="categoryNav">
+  <button class="active" data-category="All">Top News</button>
+  <button data-category="World">World</button><button data-category="India">India</button>
+  <button data-category="Business">Business</button><button data-category="Technology">Technology</button>
+  <button data-category="Sports">Sports</button><button data-category="Entertainment">Entertainment</button>
+</nav>
+<main class="container">
+  <section class="intro"><div><p class="eyebrow">INDEPENDENT • GLOBAL • INSTANT</p><h1>News that moves<br><span>the world.</span></h1>
+  <p class="sub">Stay informed with the latest headlines from around the world.</p></div>
+  <div class="date-card"><span>LIVE UPDATES</span><b id="todayDate"></b><small>Updated from your news desk</small></div></section>
+  <div class="toolbar"><input id="searchInput" type="search" placeholder="Search headlines..." aria-label="Search headlines"><button id="refreshButton">↻ Refresh</button></div>
+  <p id="newsStatus" class="status" role="status">Loading news…</p>
+  <section id="newsGrid" class="news-grid"></section>
+  <button id="loadMoreButton" class="load-more" hidden>Load more</button>
+</main>
+<footer><span>© <span id="year"></span> THE WORLD NEWS</span><span>News • Truth • Perspective</span></footer>
+
+<div id="adminModal" class="modal" hidden>
+  <div class="modal-card">
+    <button id="closeAdmin" class="close" aria-label="Close">×</button>
+    <div id="loginPanel">
+      <p class="eyebrow">EDITOR ACCESS</p><h2>Admin login</h2>
+      <form id="loginForm"><label>Email<input id="adminEmail" type="email" required autocomplete="username"></label>
+      <label>Password<input id="adminPassword" type="password" required autocomplete="current-password"></label>
+      <button class="primary" type="submit">Sign in</button></form><p id="loginStatus" class="status"></p>
     </div>
-  </header>
-
-  <nav class="nav" aria-label="News categories">
-    <a class="active" href="#" data-category="All">Top News</a>
-    <a href="#" data-category="World">World</a>
-    <a href="#" data-category="India">India</a>
-    <a href="#" data-category="Business">Business</a>
-    <a href="#" data-category="Technology">Technology</a>
-    <a href="#" data-category="Sports">Sports</a>
-    <a href="#" data-category="Entertainment">Entertainment</a>
-  </nav>
-
-  <main>
-    <div class="breaking">
-      <strong>BREAKING</strong>
-      <span id="breakingText">Latest headlines from around the world</span>
-      <span class="live-dot">● LIVE</span>
-    </div>
-
-    <section class="hero">
-      <div>
-        <div class="eyebrow">YOUR WORLD. YOUR NEWS.</div>
-        <h1>Stay informed.<br /><em>Stay ahead.</em></h1>
-        <p>World headlines, India updates and stories that matter — all in one place.</p>
-        <a class="cta" href="#latest">Explore Latest News</a>
-      </div>
-      <div class="hero-art">
-        <div class="globe">🌍</div>
-        <div class="live-pill">GLOBAL NEWS • LIVE UPDATES</div>
-      </div>
-    </section>
-
-    <section id="latest">
-      <div class="section-head">
-        <div><div class="eyebrow">LATEST UPDATES</div><h2>Latest headlines</h2></div>
-        <input id="searchInput" type="search" placeholder="Search headlines..." aria-label="Search headlines" />
-      </div>
-      <div id="categoryChips" class="chips">
-        <button class="chip selected" data-category="All">All</button>
-        <button class="chip" data-category="World">World</button>
-        <button class="chip" data-category="India">India</button>
-        <button class="chip" data-category="Business">Business</button>
-        <button class="chip" data-category="Technology">Technology</button>
-        <button class="chip" data-category="Sports">Sports</button>
-        <button class="chip" data-category="Entertainment">Entertainment</button>
-      </div>
-      <div id="newsStatus" class="muted" role="status" aria-live="polite">Loading headlines...</div>
-      <div id="newsGrid" class="news-grid"></div>
-      <button id="loadMoreButton" class="outline" type="button" hidden>Load more</button>
-    </section>
-
-    <section class="admin" id="admin">
-      <div>
-        <div class="eyebrow">EDITORIAL TOOLS</div>
-        <h2>Admin publishing</h2>
-        <p class="muted">Admin publishing requires Supabase credentials and an approved admin account. RSS headlines appear above automatically.</p>
-        <div class="admin-note">Configure <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>app.js</code> before enabling sign-in.</div>
-      </div>
-      <form id="adminForm">
-        <label>Email<input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email" /></label>
-        <label>Password<input id="adminPassword" type="password" autocomplete="current-password" placeholder="Password" /></label>
-        <button class="cta" type="submit">Admin sign in</button>
-        <p id="adminStatus" class="muted" role="status"></p>
+    <div id="dashboardPanel" hidden>
+      <p class="eyebrow">CONTENT MANAGEMENT</p><h2>News dashboard</h2>
+      <form id="newsForm">
+        <input id="editId" type="hidden">
+        <label>Headline<input id="newsTitle" maxlength="220" required></label>
+        <label>Summary<textarea id="newsSummary" rows="3" maxlength="1200"></textarea></label>
+        <div class="form-row"><label>Category<select id="newsCategory"><option>World</option><option>India</option><option>Business</option><option>Technology</option><option>Sports</option><option>Entertainment</option></select></label>
+        <label>Image URL<input id="newsImage" type="url" placeholder="https://..."></label></div>
+        <label>Article URL<input id="newsUrl" type="url" placeholder="https://..."></label>
+        <label class="check"><input id="newsBreaking" type="checkbox"> Mark as breaking news</label>
+        <div class="form-row"><button class="primary" type="submit">Save news</button><button id="cancelEdit" class="outline-btn" type="button">Clear</button></div>
       </form>
-    </section>
-  </main>
-
-  <footer>
-    <div class="brand"><span class="mark">W</span><span><b>THE WORLD NEWS</b><small>NEWS FROM EVERYWHERE</small></span></div>
-    <p>Headlines are provided by linked RSS publishers. Select a story to read it at its source.</p>
-    <small>© <span id="year"></span> THE WORLD News</small>
-  </footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="/app.js"></script>
-</body>
-</html>
+      <h3>Published news</h3><div id="adminNewsList" class="admin-list"></div>
+      <button id="logoutButton" class="outline-btn" type="button">Sign out</button>
+    </div>
+  </div>
+</div>
+</body></html>
