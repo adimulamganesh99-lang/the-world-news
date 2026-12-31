@@ -165,13 +165,28 @@ searchInput?.addEventListener('input', renderNews);
 refreshButton?.addEventListener('click', loadNews);
 loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); });
 
-document.querySelector('#adminForm')?.addEventListener('submit', event => {
+document.querySelector('#adminForm')?.addEventListener('submit', async event => {
   event.preventDefault();
-  const message = 
+
+  const message = document.querySelector('#adminStatus');
+  const email = document.querySelector('#adminEmail').value.trim();
+  const password = document.querySelector('#adminPassword').value;
+
+  message.textContent = 'లాగిన్ అవుతోంది...';
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    message.textContent = 'లాగిన్ విఫలమైంది: ' + error.message;
+    return;
+  }
+
+  message.textContent = 'లాగిన్ విజయవంతం: ' + data.user.email;
+});
 
 document.querySelector('#year').textContent = new Date().getFullYear();
-loadNews();
-document.querySelector('#year').textContent =
-new Date().getFullYear();
 
 loadNews();
