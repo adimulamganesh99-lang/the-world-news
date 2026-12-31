@@ -181,7 +181,7 @@ document.querySelector('#adminForm')?.addEventListener('submit', async (event) =
     message.textContent = 'లాగిన్ విఫలమైంది: ' + error.message;
     return;
   }
-
+});
   message.textContent = 'లాగిన్ విజయవంతం: ' + data.user.email;
 });
 
