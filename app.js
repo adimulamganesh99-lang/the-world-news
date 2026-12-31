@@ -1,7 +1,6 @@
 const SUPABASE_URL = 'https://atypnzczjzafuepinehe.supabase.co';
 
-const SUPABASE_ANON_KEY = 'PASTE_YOUR_PUBLISHABLE_KEY_HERE';
-sb_publishable_QwP5vzNUCMOMhcW1CgLPkg_67T5jU7v
+const SUPABASE_ANON_KEY = 'sb_publishable_QwP5vzNUCMOMhcW1CgLPkg_67T5jU7v';
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
