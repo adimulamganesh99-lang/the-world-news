@@ -161,28 +161,7 @@ document.querySelectorAll('[data-category]').forEach(el => {
   });
 });
 searchInput?.addEventListener('input', renderNews);
-document.querySelector('#adminForm')?.addEventListener('submit', async event => {
-  event.preventDefault();
 
-  const message = document.querySelector('#adminStatus');
-  const email = document.querySelector('#adminEmail').value.trim();
-  const password = document.querySelector('#adminPassword').value;
-
-  message.textContent = 'Signing in...';
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  if (error) {
-    message.textContent = error.message;
-    return;
-  }
-
-  message.textContent = 'Login successful: ' + data.user.email;
-});
-});
 refreshButton?.addEventListener('click', loadNews);
 loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); });
 
