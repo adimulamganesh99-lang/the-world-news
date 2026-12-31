@@ -165,10 +165,30 @@ searchInput?.addEventListener('input', renderNews);
 refreshButton?.addEventListener('click', loadNews);
 loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); });
 
-document.querySelector('#adminForm')?.addEventListener('submit', async event => {
+document.querySelector('#adminForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const message = document.querySelector('#adminStatus');
+  const email = document.querySelector('#adminEmail').value.trim();
+  const password = document.querySelector('#adminPassword').value;
+
+  message.textContent = 'Logging in...';
+
+  const { data, error } =
+    await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  message.textContent = 'Login successful: ' + data.user.email;
+});
+
+ const message = document.querySelector('#adminStatus');
   const email = document.querySelector('#adminEmail').value.trim();
   const password = document.querySelector('#adminPassword').value;
 
