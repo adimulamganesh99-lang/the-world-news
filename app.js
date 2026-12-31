@@ -164,6 +164,8 @@ searchInput?.addEventListener('input', renderNews);
 
 refreshButton?.addEventListener('click', loadNews);
 loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews(); })
+document.querySelector('#adminForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
  const message = document.querySelector('#adminStatus');
   const email = document.querySelector('#adminEmail').value.trim();
   const password = document.querySelector('#adminPassword').value;
