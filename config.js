@@ -1,6 +1,6 @@
-// Add your Supabase project URL and PUBLIC anon/publishable key here.
-// Never put a service_role key in browser code.
+// Supabase browser configuration.
+// Use only the public anon/publishable key here. Never use service_role or secret keys.
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://YOUR_PROJECT.supabase.co",
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+  SUPABASE_URL: "https://atypnzczjzafuepinehe.supabase.co",
+  SUPABASE_ANON_KEY: "PASTE_YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE"
 };

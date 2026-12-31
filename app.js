@@ -3,7 +3,12 @@
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
   const grid = $("#newsGrid"), statusEl = $("#newsStatus");
-  const client = window.supabase && cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("YOUR_PROJECT")
+  const configured = typeof cfg.SUPABASE_URL === "string" &&
+    /^https:\/\//.test(cfg.SUPABASE_URL) &&
+    typeof cfg.SUPABASE_ANON_KEY === "string" &&
+    cfg.SUPABASE_ANON_KEY.length > 20 &&
+    !cfg.SUPABASE_ANON_KEY.includes("PASTE_YOUR_");
+  const client = window.supabase && configured
     ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
   let allNews = [], category = "All", shownCount = 18, editingId = null, session = null;
 
@@ -60,9 +65,23 @@
   $("#adminOpen").addEventListener("click",()=>{modal.hidden=false;syncAdmin();});
   $("#closeAdmin").addEventListener("click",()=>modal.hidden=true);
   modal.addEventListener("click",e=>{if(e.target===modal)modal.hidden=true;});
-  function syncAdmin(){
-    $("#loginPanel").hidden=!!session; $("#dashboardPanel").hidden=!session;
-    if(session) renderAdminList();
+  async function syncAdmin(){
+    $("#loginPanel").hidden=false;
+    $("#dashboardPanel").hidden=true;
+    if (!session || !client) return;
+    const { data, error } = await client.from("admin_users")
+      .select("user_id").eq("user_id", session.user.id).maybeSingle();
+    if (error || !data) {
+      session = null;
+      await client.auth.signOut();
+      $("#loginStatus").textContent = error
+        ? `Admin verification failed: ${error.message}`
+        : "This account does not have admin permission.";
+      return;
+    }
+    $("#loginPanel").hidden=true;
+    $("#dashboardPanel").hidden=false;
+    await renderAdminList();
   }
   $("#loginForm").addEventListener("submit",async e=>{
     e.preventDefault();
@@ -70,7 +89,7 @@
     $("#loginStatus").textContent="Signing in…";
     const {data,error}=await client.auth.signInWithPassword({email:$("#adminEmail").value,password:$("#adminPassword").value});
     if(error){$("#loginStatus").textContent=error.message;return;}
-    session=data.session; syncAdmin();
+    session=data.session; await syncAdmin();
   });
   async function renderAdminList(){
     const {data,error}=await client.from("news").select("id,title,category").order("created_at",{ascending:false}).limit(50);
@@ -102,6 +121,6 @@
     }
   });
   $("#logoutButton").addEventListener("click",async()=>{if(client)await client.auth.signOut();session=null;syncAdmin();});
-  if(client) client.auth.getSession().then(({data})=>{session=data.session;syncAdmin();});
+  if(client) client.auth.getSession().then(async ({data})=>{session=data.session;await syncAdmin();});
   loadNews();
 })();
