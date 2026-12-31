@@ -189,11 +189,10 @@ loadMoreButton?.addEventListener('click', () => { visibleCount += 18; renderNews
 document.querySelector('#adminForm')?.addEventListener('submit', event => {
   event.preventDefault();
   const message = 
-document.querySelector('#adminForm')?.
-addEventListener('submit', event => {
-  event.preventDefault();
-  const message = document.querySelector('#adminStatus');
-  message.textContent = 'Admin sign-in is not connected in this frontend build. Configure Supabase authentication before use.';
-});
+
 document.querySelector('#year').textContent = new Date().getFullYear();
+loadNews();
+document.querySelector('#year').textContent =
+new Date().getFullYear();
+
 loadNews();
